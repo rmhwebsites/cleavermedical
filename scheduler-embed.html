@@ -1,0 +1,379 @@
+<!-- ============================================
+     Cleaver Dermatology — Online Scheduler Embed (v12)
+
+     This is the FULL contents of the HTML Embed element on the
+     /schedule-online page (page 697d71a01f7600b1e5eb5e6f,
+     embed element d871a59b-6e11-2ffb-a8e6-bfb8cda3758f).
+     To deploy: replace that embed element's code with this entire
+     file in the Webflow Designer (or via the Data API), then publish.
+
+     See SCHEDULER.md for architecture, the CMS contract, and the
+     Assort Health pilot notes.
+     ============================================ -->
+
+<style>
+  /* Scheduler shell states (JS toggles inline display; these are defaults) */
+  [data-np-view="booking"] { display: none; }
+  [data-np-loading], [data-np-fallback], [data-np-nobook] { display: none; }
+  [data-np-location] { cursor: pointer; }
+  [data-np-location].np-not-bookable { cursor: default; }
+  details[data-np-providers] > summary { cursor: pointer; }
+
+  /* ---- Equal-height cards: every card fills its grid cell so all cards in
+     a row are the same size; CTAs pin to the card bottom. ---- */
+  .np-loc-grid > .w-dyn-item { display: flex; width: 100%; min-width: 0; }
+  .np-loc-grid .card-row42_card { display: flex; flex-direction: column; width: 100%; }
+  .np-loc-grid .card-row42_card-image-wrapper { overflow: hidden; flex-shrink: 0; }
+  .np-loc-grid .card-row42_card-image { width: 100%; height: 100%; object-fit: cover; }
+  .np-loc-grid .card-row42_card-content { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+  .np-loc-grid .card-row42_card-content > .margin-top { margin-top: auto !important; padding-top: .75rem; }
+  .np-prov-grid > .w-dyn-item { display: flex; min-width: 0; }
+  .np-prov-grid .np-chip { width: 100%; }
+  .np-prov-grid .np-chip p { margin: 0; }
+  .np-prov-grid .np-chip p:first-of-type { font-weight: 700; color: #222; }
+  .np-prov-grid .np-chip p + p { color: #666; font-size: .875rem; }
+  [data-np-view="selection"] .np-loc-grid { margin-top: 1rem; }
+  [data-np-view="selection"] details[data-np-providers] { margin: 2.5rem 0 0; padding-top: 1.5rem; border-top: 1px solid #eee; }
+  details[data-np-providers] > summary p { display: inline; margin: 0; font-weight: 700; font-size: 1.125rem; color: #222; text-decoration: underline; text-underline-offset: 3px; }
+  [data-np-back] { display: inline-block; margin-bottom: .75rem; }
+  [data-np-loading], [data-np-fallback] { margin: 1rem 0; }
+
+  /* ---- NextPatient widget reskin (widget renders in our DOM, not an iframe).
+     Tokens from the site design system: dark blue #165b91, ice blue #eff7fc,
+     radius .5rem / 1.25rem, Instrument Sans. ---- */
+  [data-np-mount] .nextpatient-box,
+  [data-np-mount] .nextpatient-font { font-family: "Instrument Sans", sans-serif; }
+  [data-np-mount] .nextpatient-box { width: 100%; max-width: 100%; }
+
+  /* Criteria selects */
+  [data-np-mount] .nextpatient-criteria-container { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin-bottom: 1.5rem; }
+  [data-np-mount] .nextpatient-criteria-box { margin: 0; flex: 1 1 240px; min-width: 0; }
+  [data-np-mount] .nextpatient-criteria-input { display: block; width: 100%; }
+  [data-np-mount] .nextpatient-criteria-input select { width: 100%; min-width: 0; }
+  [data-np-mount] .nextpatient-criteria-label label { font-size: .875rem; font-weight: 600; color: #222; }
+  [data-np-mount] select, [data-np-mount] input[type="text"], [data-np-mount] input[type="tel"], [data-np-mount] input[type="number"] {
+    font-family: inherit; font-size: 1rem; color: #222; background-color: #fff;
+    border: 1px solid #ccc; border-radius: .5rem; height: 44px; padding: 0 .75rem; max-width: 100%;
+  }
+  [data-np-mount] select:focus, [data-np-mount] input:focus { border-color: #165b91; outline: 2px solid rgba(22, 91, 145, .25); }
+
+  /* Provider list as a responsive grid of equal-height cards (auto-fit so a
+     single provider stretches full width) */
+  [data-np-mount] .nextpatient-provider-table { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: stretch; width: 100%; }
+  [data-np-mount] .nextpatient-provider { background: #fff; border: 1px solid #eee; border-radius: 1.25rem; padding: 1.25rem; margin: 0 !important; box-shadow: 0 2px 6px rgba(0, 0, 0, .06); display: flex !important; flex-direction: column; min-width: 0; overflow: visible; }
+  [data-np-mount] .nextpatient-provider-image-cell:empty { display: none; }
+  [data-np-mount] .nextpatient-provider-provider-cell { display: flex !important; flex-direction: column; flex: 1 1 auto; min-width: 0; width: 100% !important; overflow-wrap: break-word; }
+  [data-np-mount] .nextpatient-provider-name-block-right { min-width: 0; flex: 1 1 auto; }
+  [data-np-mount] .next-appt-block, [data-np-mount] .call-no-times, [data-np-mount] .nextpatient-provider-times { margin-top: auto !important; padding-top: .5rem; }
+  [data-np-mount] .nextpatient-provider-name-block { display: flex; align-items: center; gap: .875rem; margin-bottom: .75rem; }
+  [data-np-mount] .nextpatient-provider-small-photo { width: 64px; height: 64px; border-radius: 50%; background-size: cover; background-position: center top; }
+  [data-np-mount] .nextpatient-provider-name { font-size: 1.125rem; font-weight: 700; color: #222; }
+  [data-np-mount] .nextpatient-provider-blurb { color: #666; font-size: .875rem; }
+  [data-np-mount] .nextpatient-profile-url { display: none; } /* vendor bio links point at the old cleavermedicalgroup.com site */
+
+  /* Time slot chips */
+  [data-np-mount] .nextpatient-slot-time { display: inline-block; background: #eff7fc !important; border: 1px solid #165b91 !important; border-radius: .5rem; color: #165b91 !important; padding: .5rem .875rem; margin: 0 .5rem .5rem 0; min-width: 96px; text-align: center; text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+  [data-np-mount] .nextpatient-slot-time:hover { background: #165b91 !important; color: #fff !important; }
+  [data-np-mount] .nextpatient-slot-time-day { font-size: .75rem; font-weight: 600; color: inherit !important; }
+  [data-np-mount] .nextpatient-slot-time-time { font-size: 1rem; font-weight: 700; color: inherit !important; }
+  [data-np-mount] .nextpatient-slot-time-more { line-height: 2.4; font-weight: 600; }
+
+  /* Phone fallbacks and helper notes */
+  [data-np-mount] .call-no-times { color: #444; overflow-wrap: break-word; }
+  [data-np-mount] .call-no-times a { display: block; margin-top: .25rem; color: #165b91; font-weight: 600; text-decoration: none; }
+  [data-np-mount] .explanation, [data-np-mount] .nextpatient-no-times-available { color: #666; font-size: .875rem; }
+  [data-np-mount] .next-appt-block .time-line { margin-top: .25rem; }
+</style>
+<script>
+(function () {
+  'use strict';
+
+  var NP = 'https://nextpatient.co';
+  var FAA_SITE = 'cleavermedicalgroup';
+  var MAIN_PHONE = '(770) 800-3455';
+  var MAIN_TEL = 'tel:7708003455';
+  var BOOT_TIMEOUT_MS = 15000;
+  var SAFE_NP_PATH = /^\d+(\/\d+)?$/; // digits, optional /digits — guards legacy-hash injection
+
+  // Alternate booking engines, keyed by Location slug. A matching card opens
+  // this URL in an iframe instead of injecting the NextPatient widget; remove
+  // the entry to send the location back to NextPatient. Assort's CSP
+  // (frame-ancestors) currently permits framing only on
+  // https://www.cleaverdermatologyandaesthetics.com, so on any other host
+  // (webflow.io staging) the frame mounts but Assort renders it blank.
+  var EMBED_OVERRIDES = {
+    'dawsonville': 'https://schedule.assorthealth.com/direct/cleaver' // Assort Health pilot, Oct 2026
+  };
+
+  var injectSeq = 0, activeScript = null, bootTimer = null, bootObserver = null;
+  var els = {};
+
+  function q(sel) { return document.querySelector(sel); }
+  function show(el, on) { if (el) el.style.display = on ? 'block' : 'none'; }
+  function clear(el) { if (el) el.replaceChildren(); }
+
+  function grab() {
+    els.selection = q('[data-np-view="selection"]');
+    els.booking = q('[data-np-view="booking"]');
+    els.context = q('[data-np-context]');
+    els.mount = q('[data-np-mount]');
+    els.loading = q('[data-np-loading]');
+    els.fallback = q('[data-np-fallback]');
+    els.fallbackPhone = q('[data-np-fallback-phone]');
+    return !!(els.selection && els.booking && els.context && els.mount);
+  }
+
+  function textOf(root, sel) { var n = root.querySelector(sel); return n ? n.textContent.trim() : ''; }
+
+  function liftMarkers() {
+    // Hidden CMS-bound text blocks inside each collection item carry the
+    // NextPatient IDs and slugs. Lift them onto the item root as data
+    // attributes so the whole card is the interactive element.
+    var items = document.querySelectorAll('[data-np-view="selection"] .w-dyn-item');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.querySelector('.np-f-book')) {
+        it.setAttribute('data-np-provider', textOf(it, '.np-f-book'));
+        it.setAttribute('data-prov-slug', textOf(it, '.np-f-slug'));
+        it.setAttribute('data-prov-name', textOf(it, '.np-chip p'));
+      } else if (it.querySelector('.np-f-id')) {
+        it.setAttribute('data-np-location', textOf(it, '.np-f-id'));
+        it.setAttribute('data-loc-slug', textOf(it, '.np-f-slug'));
+        it.setAttribute('data-loc-name', textOf(it, 'h3'));
+        it.setAttribute('data-loc-phone', textOf(it, '.np-f-phone'));
+      }
+    }
+  }
+
+  function bookableVia(card) {
+    // A card books online through an embed override (by slug) or NextPatient (by ID).
+    return EMBED_OVERRIDES[card.getAttribute('data-loc-slug')] || card.getAttribute('data-np-location');
+  }
+
+  function annotateCards() {
+    var cards = document.querySelectorAll('[data-np-location]');
+    for (var i = 0; i < cards.length; i++) {
+      var has = !!bookableVia(cards[i]);
+      var cta = cards[i].querySelector('[data-np-cta]');
+      var nobook = cards[i].querySelector('[data-np-nobook]');
+      if (cta) cta.style.display = has ? '' : 'none';
+      if (nobook) nobook.style.display = has ? 'none' : 'block';
+      if (!has) cards[i].classList.add('np-not-bookable');
+    }
+    var chips = document.querySelectorAll('[data-np-provider]');
+    for (var j = 0; j < chips.length; j++) {
+      if (!chips[j].getAttribute('data-np-provider')) chips[j].style.display = 'none';
+    }
+  }
+
+  function cleanupWidget() {
+    if (activeScript && activeScript.parentNode) activeScript.parentNode.removeChild(activeScript);
+    activeScript = null;
+    if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
+    if (bootObserver) { bootObserver.disconnect(); bootObserver = null; }
+    clear(els.mount);
+  }
+
+  function showFallback(phone, tel) {
+    show(els.loading, false);
+    clear(els.mount);
+    if (els.fallbackPhone) {
+      els.fallbackPhone.textContent = phone || MAIN_PHONE;
+      els.fallbackPhone.setAttribute('href', tel || MAIN_TEL);
+    }
+    show(els.fallback, true);
+  }
+
+  function tidyFaaRadius() {
+    setTimeout(function () {
+      try {
+        var miles = document.getElementsByName('max_miles');
+        if (miles.length && miles[0].options.length > 1) miles[0].options[0].remove();
+      } catch (e) { /* cosmetic only */ }
+    }, 700);
+  }
+
+  function inject(path, opts) {
+    cleanupWidget();
+    show(els.fallback, false);
+    show(els.loading, true);
+    els.context.textContent = opts.label;
+    show(els.selection, false);
+    show(els.booking, true);
+
+    injectSeq += 1;
+    var key = injectSeq;
+    var target = document.createElement('div');
+    target.id = 'nextpatient-widget.' + key;
+    els.mount.appendChild(target);
+
+    bootObserver = new MutationObserver(function () {
+      show(els.loading, false);
+      if (bootObserver) { bootObserver.disconnect(); bootObserver = null; }
+      if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
+      if (opts.kind === 'faa') tidyFaaRadius();
+    });
+    bootObserver.observe(target, { childList: true, subtree: true });
+    bootTimer = setTimeout(function () { showFallback(opts.phone, opts.tel); }, BOOT_TIMEOUT_MS);
+
+    var loader = opts.kind === 'provider' ? 'provider-locations.js' : 'provider-search.js';
+    activeScript = document.createElement('script');
+    activeScript.src = NP + '/p/' + path + '/' + loader + '?id=' + key;
+    activeScript.onerror = function () { showFallback(opts.phone, opts.tel); };
+    document.head.appendChild(activeScript);
+
+    if (opts.param) {
+      try { history.replaceState(null, '', window.location.pathname + '?' + opts.param); } catch (e) {}
+    }
+    try { els.booking.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  }
+
+  function injectEmbed(url, opts) {
+    // Third-party scheduler in an iframe (EMBED_OVERRIDES). No boot observer or
+    // timeout: a cross-origin frame never mutates our DOM, and a slow frame
+    // must not be swapped for the phone fallback.
+    cleanupWidget();
+    show(els.fallback, false);
+    show(els.loading, false);
+    els.context.textContent = opts.label;
+    show(els.selection, false);
+    show(els.booking, true);
+
+    var frame = document.createElement('iframe');
+    frame.src = url;
+    frame.title = opts.label;
+    frame.style.cssText = 'width:100%;height:100vh;border:0;display:block;background:#fff;border-radius:.5rem;';
+    els.mount.appendChild(frame);
+
+    if (opts.param) {
+      try { history.replaceState(null, '', window.location.pathname + '?' + opts.param); } catch (e) {}
+    }
+    try { els.booking.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  }
+
+  function activateLocation(card) {
+    var override = EMBED_OVERRIDES[card.getAttribute('data-loc-slug')];
+    if (override) { injectEmbed(override, locationOpts(card)); return; }
+    inject(card.getAttribute('data-np-location'), locationOpts(card));
+  }
+
+  function backToSelection() {
+    cleanupWidget();
+    show(els.booking, false);
+    show(els.fallback, false);
+    show(els.loading, false);
+    show(els.selection, true);
+    try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+  }
+
+  function telFrom(raw) {
+    var digits = String(raw || '').replace(/\D/g, '');
+    return digits ? 'tel:' + digits : MAIN_TEL;
+  }
+
+  function locationOpts(card) {
+    return {
+      kind: 'location',
+      label: 'Booking at ' + (card.getAttribute('data-loc-name') || 'our office'),
+      phone: card.getAttribute('data-loc-phone') || MAIN_PHONE,
+      tel: telFrom(card.getAttribute('data-loc-phone')),
+      param: 'location=' + encodeURIComponent(card.getAttribute('data-loc-slug') || '')
+    };
+  }
+
+  function providerOpts(chip) {
+    return {
+      kind: 'provider',
+      label: 'Booking with ' + (chip.getAttribute('data-prov-name') || 'your provider'),
+      phone: MAIN_PHONE, tel: MAIN_TEL,
+      param: 'provider=' + encodeURIComponent(chip.getAttribute('data-prov-slug') || '')
+    };
+  }
+
+  function faaOpts() {
+    return { kind: 'faa', label: 'First available appointment', phone: MAIN_PHONE, tel: MAIN_TEL, param: 'first-available=1' };
+  }
+
+  function handleActivation(ev) {
+    // Shared by the document capture listener and per-element listeners;
+    // the expando dedupes so one user click never fires twice.
+    if (ev.__npHandled || !ev.target || !ev.target.closest) return;
+    var card = ev.target.closest('[data-np-location]');
+    if (card && bookableVia(card)) {
+      ev.__npHandled = true;
+      ev.preventDefault();
+      activateLocation(card);
+      return;
+    }
+    var chip = ev.target.closest('[data-np-provider]');
+    if (chip && chip.getAttribute('data-np-provider')) {
+      ev.__npHandled = true;
+      ev.preventDefault();
+      inject(chip.getAttribute('data-np-provider'), providerOpts(chip));
+      return;
+    }
+    if (ev.target.closest('[data-np-faa]')) { ev.__npHandled = true; ev.preventDefault(); inject(FAA_SITE, faaOpts()); return; }
+    if (ev.target.closest('[data-np-back]')) { ev.__npHandled = true; ev.preventDefault(); backToSelection(); }
+  }
+
+  function wire() {
+    // Capture phase: immune to other scripts calling stopPropagation on bubble.
+    document.addEventListener('click', handleActivation, true);
+    // Direct listeners: immune to mobile-Safari delegated-click quirks.
+    var targets = document.querySelectorAll('[data-np-location], [data-np-provider], [data-np-faa], [data-np-back]');
+    for (var i = 0; i < targets.length; i++) targets[i].addEventListener('click', handleActivation);
+  }
+
+  function findBy(attr, val, mustAttr) {
+    var nodes = document.querySelectorAll('[' + attr + ']');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute(attr) === val && nodes[i].getAttribute(mustAttr)) return nodes[i];
+    }
+    return null;
+  }
+
+  function handleDeepLink() {
+    var qs = new URLSearchParams(window.location.search);
+    if (qs.get('first-available')) { inject(FAA_SITE, faaOpts()); return; }
+    var loc = qs.get('location');
+    if (loc) {
+      var card = findBy('data-loc-slug', loc, 'data-loc-slug');
+      if (card && bookableVia(card)) activateLocation(card);
+      return;
+    }
+    var prov = qs.get('provider');
+    if (prov) {
+      var chip = findBy('data-prov-slug', prov, 'data-np-provider');
+      if (chip) inject(chip.getAttribute('data-np-provider'), providerOpts(chip));
+      return;
+    }
+    // Legacy: #npw=1&npv=4354 | #npw=2&npv=4356/46034 | #npw=3
+    var hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    var hp = new URLSearchParams(hash);
+    var npw = hp.get('npw'), npv = hp.get('npv') || '';
+    if (npw === '3') { inject(FAA_SITE, faaOpts()); return; }
+    if (npw === '1' && SAFE_NP_PATH.test(npv)) {
+      var c = findBy('data-np-location', npv, 'data-np-location');
+      if (c) { activateLocation(c); return; }
+      inject(npv, { kind: 'location', label: 'Book your appointment', phone: MAIN_PHONE, tel: MAIN_TEL, param: '' });
+      return;
+    }
+    if (npw === '2' && SAFE_NP_PATH.test(npv)) {
+      var p = findBy('data-np-provider', npv, 'data-np-provider');
+      inject(npv, p ? providerOpts(p) : { kind: 'provider', label: 'Book with your provider', phone: MAIN_PHONE, tel: MAIN_TEL, param: '' });
+    }
+  }
+
+  function init() {
+    if (!grab()) { console.warn('NP scheduler: required data-np-* elements missing.'); return; }
+    liftMarkers();
+    annotateCards();
+    wire();
+    handleDeepLink();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
