@@ -2,115 +2,108 @@
 
 ## Overview
 
-A CMS-driven, location-first scheduling page that replaced NextPatient's
-multi-widget dropdown shell in August 2026. Patients pick an office card (or a
-provider, or first-available) and the booking engine loads in place. Staff
-control everything through the Webflow CMS; no code edits are needed to add,
-remove, or re-point a location.
+Since 2026-11-30 the scheduling page embeds Assort Health's full-page Direct
+Scheduling form. NextPatient is retired from the site.
 
 **Live page:** `/schedule-online` (all domains 301 to
 `www.cleaverdermatologyandaesthetics.com`)
 
-## Architecture
+## What is live
 
-The page is native Webflow: Collection List cards for locations and providers,
-plus a booking view section. One HTML Embed element (`scheduler-embed.html`,
-this repo) holds all scheduler CSS and JS inline:
+- `/schedule-online`: the existing "Schedule Online" hero, then the section
+  "Schedule Online Embed" > padding-global > container-large >
+  padding-section-large > one Code Embed holding the iframe line from
+  `scheduler-embed.html`.
+- Every page on the site (311 in the sitemap) links to `/schedule-online` from
+  the nav "Schedule Online" button, so the form is one click from anywhere.
+- Provider bio pages keep the template's own "Schedule Online" button and phone
+  line. The NextPatient "Book with {name}" button, its script embed, and the
+  hidden `np-f-book`/`np-f-slug` fields were removed.
 
-- Hidden CMS-bound text blocks inside each collection item (`np-f-id`,
-  `np-f-slug`, `np-f-phone`, `np-f-book`) carry the booking IDs. The script
-  lifts them onto each card as `data-*` attributes at load.
-- Pressing a card injects NextPatient's widget script
-  (`nextpatient.co/p/{id}/provider-search.js`) into the booking view, fully
-  reskinned to the site design system. Provider chips and bio buttons use
-  `provider-locations.js` with a `{location}/{provider}` pair.
-- Empty booking ID = not online bookable: the card shows a call-to-book
-  message and the click is ignored.
-- A MutationObserver watches the widget boot; if nothing renders in 15s (or
-  the vendor script 404s) the view swaps to a branded phone fallback.
-- Deep links: `?location={slug}`, `?provider={slug}`, `?first-available=1`,
-  plus legacy `#npw=…&npv=…` forms that self-normalize.
+## Why the full-page form, not the floating widget
 
-## Alternate booking engines (EMBED_OVERRIDES)
+Assort offers two embeds. The floating "standard" widget
+(`widget/direct-scheduling-loader.js` + `AssortScheduling.init`) loads the same
+`/direct/cleaver` form with `mode=widget` inside a fixed 360×110 launcher in a
+bottom corner, which grows when the form posts `ASSORT_DS_RESIZE` messages.
 
-v12 adds an `EMBED_OVERRIDES` map at the top of the script, keyed by Location
-slug. A matching card opens that URL in an iframe in the booking view instead
-of injecting NextPatient. All entry points route through it: card presses,
-`?location=` deep links, and legacy hashes. The iframe path has no boot
-timeout (a cross-origin frame never mutates our DOM and must not be swapped
-for the phone fallback). Remove the entry to send the location back to
-NextPatient.
+Both bottom corners are already taken on every page: the accessibility widget
+sits bottom-left and Klara's "Message us" bottom-right. A third floating button
+would collide with one of them and crowd phones, and every page already links
+to the full form. If the practice wants Cammy (the launcher's FAQ chat) on
+every page later, add the loader to the site footer code, skip it on
+`/schedule-online`, and choose a position that clears the existing widgets.
 
-Current pilot (October 2026):
+## Embed details
 
-| Location slug | Engine |
-|---------------|--------|
-| `dawsonville` | Assort Health — `https://schedule.assorthealth.com/direct/cleaver` |
+- `src` is Assort's snippet URL, `https://schedule.assorthealth.com/direct/cleaver`.
+- Additions over Assort's snippet: a `title` for screen readers;
+  `allow="geolocation"` (Assort's own loader sets it because the embedded FAQ
+  chat uses location, and cross-origin frames don't inherit the permission);
+  `height:100dvh` after the `100vh` fallback so mobile browser bars don't cut it
+  off; `min-height:640px`; and a 1px `#eee` border with a `1.25rem` radius to
+  match the site's cards.
+- Assort's CSP `frame-ancestors` allows only
+  `https://www.cleaverdermatologyandaesthetics.com`. Patients always land there,
+  but the webflow.io staging domain and the Designer canvas show a blank frame
+  by design.
+- URL parameters the app reads: `mode`, `embed`, `label`, `primaryColor`,
+  `location`. `primaryColor` (`#RRGGBB`) only takes effect in widget mode; the
+  full-page form stays Assort's default blue `#2563eb`. Cleaver's brand blue
+  (`#165b91`) would have to be set by Assort in the account settings.
+  `location` looks up an Assort location by an ID we don't have; unused.
 
-**Assort CSP note:** Assort's `frame-ancestors` allows only
-`https://www.cleaverdermatologyandaesthetics.com`. Every other domain 301s
-there, so patient coverage is total, but the frame renders blank on the
-webflow.io staging domain. That blank is Assort's embed gate, not a bug in
-this code.
+## Deploying changes
 
-## CMS contract (Location collection `697d7865e9f428db8c193f01`)
+1. Edit `scheduler-embed.html`, commit, push (this repo is the source of truth).
+2. Designer → page `/schedule-online` (`697d71a01f7600b1e5eb5e6f`) → select the
+   Code Embed → Settings → Edit code → replace everything with the iframe line →
+   Save & Close. From an automated browser, don't type HTML into the editor:
+   Webflow's code editor is CodeMirror 6 and its auto-close handlers corrupt
+   typed tags. Set the document directly instead:
+   `document.querySelector('.cm-editor .cm-content').cmTile.view.dispatch({changes: {from: 0, to: view.state.doc.length, insert: code}})`.
+3. Publish to staging only, diff staging against production (next section),
+   then publish production.
 
-| Field | Purpose |
-|-------|---------|
-| `nextpatient-location-id` | NextPatient location ID (e.g. `4358`). Empty = call to book. |
-| Slug | Used for deep links and `EMBED_OVERRIDES` keys. Slugs are plain (`dawsonville`, `johns-creek`); only `roswell-ga` carries a suffix. |
-| Phone Number | Per-office fallback phone. |
+## Publishing safely
 
-Providers collection `697fa4e7a0eeaba9b7aa5381`: `nextpatient-booking-id`
-holds the vendor's exact `{location}/{provider}` pair (e.g. `4356/46034`);
-empty hides the chip and bio button.
+A publish pushes every pending change on the site, including other people's.
+Before a production publish, publish to the webflow.io domain alone and diff
+every sitemap page between staging and production. Expect noise that is not a
+content change:
 
-## NextPatient location IDs (as of 2026-10-25)
+- `sizes=` attributes on responsive images are recomputed on each publish.
+- Several collection lists sort on fields where many items tie (most items
+  share the same created/modified stamps from bulk imports), so each publish
+  picks a different order or subset: the navbar Aesthetics dropdown (8 of 34
+  treatments, on every page), the blog featured slot, and the clinical
+  research grid.
 
-Canton 4355, Cumming 4356, Dahlonega 4357, Dawsonville 4358, Gainesville
-4359, Johns Creek 4360, Lavonia 5082, Roswell 6956, Toccoa 4361. Alpharetta
-4354 is retired vendor-side (404).
+Strip `sizes=` and compare those lists as sets before deciding a difference is
+real.
 
-## Deploying scheduler changes
+## Retired: NextPatient (2026-08-11 to 2026-11-30)
 
-The embed is inline in Webflow (not served from this repo via CDN), so:
-
-1. Edit `scheduler-embed.html` here, commit, push (this repo is the source
-   of truth).
-2. Replace the embed element's code with the full file: page
-   `697d71a01f7600b1e5eb5e6f`, embed element
-   `d871a59b-6e11-2ffb-a8e6-bfb8cda3758f` (Designer paste or Data API).
-3. Publish the site (staging `webflow.io` first, then the custom domains).
-   Wait ~30s and hard-reload before verifying.
-
-Before editing, diff this file against the embed actually serving on the live
-page; the two have drifted before.
-
-## Known issues
-
-- **First-available is broken vendor-side (found 2026-10-25):** NextPatient
-  removed the `cleavermedicalgroup` practice slug, so
-  `/p/cleavermedicalgroup/provider-search.js` 404s and the "First available
-  appointment" link degrades to the phone fallback. Needs the replacement
-  slug from NextPatient support.
-- Mallory Sheehan's booking pair returns empty schedules at both her old and
-  new offices (she shows "call to schedule" in the vendor's own Roswell
-  widget). Her CMS booking ID is effectively dead until NextPatient opens her
-  Roswell slots.
-- Dr. Militello is online bookable at Roswell through the location card, but
-  her bio-page "Book with" button needs her `{6956}/{provider}` pair from
-  NextPatient; provider IDs are not discoverable from public widget output.
+- The v11/v12 injector, location cards, provider chips, and first-available
+  flow live in git history (commit `aa0877e` has v12 complete) and in the
+  Webflow backup "Before Assort Health cutover…" (2026-11-30 10:26 pm).
+- CMS fields `Location.nextpatient-location-id` and
+  `Providers.nextpatient-booking-id` still exist and are unused.
+- Classes from the old UI (`np-loc-grid`, `np-chip`, `np-f-*`) are now unused in
+  the Style Manager. Its "Clean up" would remove them, but it also removes every
+  other unused class on the site.
 
 ## Version history
 
-### v12 (2026-10-25) — in this repo, not yet pasted into Webflow
-- `EMBED_OVERRIDES`: per-location alternate booking engines in an iframe;
-  Dawsonville piloted on Assort Health.
-- `bookableVia()`/`activateLocation()` unify card clicks, deep links, and
-  legacy hashes.
-- Synced the file to the deployed embed (the repo copy of `annotateCards`
-  had an inverted not-bookable line; production was correct).
+### v13 (2026-11-30) — live
+- NextPatient removed site-wide; Assort Health full-page form on
+  `/schedule-online`; provider pages back to their original "Schedule Online"
+  button.
 
-### v11 (2026-08-11) — live
-- Full rebuild as shipped: location cards, provider chips, first-available,
-  reskin, fallbacks, deep links, hardened click wiring.
+### v12 (2026-10-25)
+- `EMBED_OVERRIDES`: Dawsonville piloted on Assort in an iframe; everything else
+  on NextPatient.
+
+### v11 (2026-08-11)
+- CMS-driven NextPatient rebuild: location cards, provider chips,
+  first-available, reskin, fallbacks, deep links.

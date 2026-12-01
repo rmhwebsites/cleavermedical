@@ -3,7 +3,7 @@
 Custom code for [Cleaver Dermatology and Aesthetics](https://www.cleaverdermatologyandaesthetics.com) (Webflow). Two components live here:
 
 - **Treatment Recommendation Quiz** (/aesthetic-concierge) — documented below. Delivered to the site from this repo via jsDelivr CDN.
-- **Online Scheduler** (/schedule-online) — `scheduler-embed.html`, the full contents of that page's HTML Embed element (CMS-driven location cards + NextPatient injector + reskin, plus the Assort Health iframe pilot for Dawsonville). Deployed by pasting the file into the embed element, not via CDN. See `SCHEDULER.md`.
+- **Online Scheduler** (/schedule-online) — `scheduler-embed.html`, the Assort Health full-page scheduling form embedded on that page (NextPatient retired 2026-11-30). Deployed by pasting the iframe line into the page's Code Embed, not via CDN. See `SCHEDULER.md`.
 
 ---
 
