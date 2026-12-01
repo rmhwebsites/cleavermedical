@@ -20,19 +20,52 @@ Scheduling form. NextPatient is retired from the site.
   line. The NextPatient "Book with {name}" button, its script embed, and the
   hidden `np-f-book`/`np-f-slug` fields were removed.
 
-## Why the full-page form, not the floating widget
+## "Chat with Cammy" launcher (every page, bottom-right)
 
-Assort offers two embeds. The floating "standard" widget
-(`widget/direct-scheduling-loader.js` + `AssortScheduling.init`) loads the same
-`/direct/cleaver` form with `mode=widget` inside a fixed 360×110 launcher in a
-bottom corner, which grows when the form posts `ASSORT_DS_RESIZE` messages.
+Since 2026-11-30 every page except `/schedule-online` has a "Chat with Cammy"
+button in the bottom-right corner, replacing the Klara "Message us" widget. The
+code is the Webflow Footer code field, mirrored verbatim in
+`site-footer-code.html` (the accessibility widget, bottom-left, shares that
+field). The first commit of that file is the pre-change version with Klara.
 
-Both bottom corners are already taken on every page: the accessibility widget
-sits bottom-left and Klara's "Message us" bottom-right. A third floating button
-would collide with one of them and crowd phones, and every page already links
-to the full form. If the practice wants Cammy (the launcher's FAQ chat) on
-every page later, add the loader to the site footer code, skip it on
-`/schedule-online`, and choose a position that clears the existing widgets.
+Assort's floating "standard" widget (`widget/direct-scheduling-loader.js` +
+`AssortScheduling.init`) loads the same `/direct/cleaver` form with
+`mode=widget` in a fixed bottom-corner iframe that resizes from
+`ASSORT_DS_RESIZE` messages. Used as shipped it has four problems on this site:
+
+- While closed, its frame stays 360×260 (sized for a greeting bubble), and the
+  transparent part swallows clicks on the page beneath it: on a 375px phone that
+  is the bottom third of the screen, including the footer's legal links.
+- Its chat panel is a fixed 520px wide, so on phones the left side is cut off.
+- While its "Before you start" consent card is showing, the panel's own
+  collapse control is disabled and Escape does nothing, so a visitor who
+  doesn't accept can't close it.
+- Clipping the frame instead leaves hard-edged shadow artifacts from the
+  greeting bubble.
+
+So the site shows its own launcher, styled to match Assort's button exactly
+(200×60 pill, `#2563eb`, Inter 16/500, Assort's white mark, same shadow, 16px
+from the right and 20px from the bottom):
+
+- **Desktop and tablet (560px and wider):** the Assort frame loads hidden.
+  Clicking the pill calls the loader's public `open()`; on its `opened` event
+  the frame is shown, raised 76px, and the pill turns into a round × that calls
+  `close()`. On `closed` the frame hides and the pill returns. `close()` works
+  even while the consent card is up.
+- **Phones (559px and narrower):** the pill is a link to `/schedule-online`,
+  where the full-page form runs the same assistant at full width. Phones never
+  load Assort's widget app.
+- **Fallbacks:** the pill is always a real link, so if Assort's script fails or
+  isn't ready the click opens `/schedule-online`; if the panel hasn't opened 2.5s
+  after a click, the page goes there too.
+- `zIndex: 998` keeps Cammy under the cookie-consent popup (999) and Webflow
+  lightboxes (2000) and above page content.
+- No Subresource Integrity on the loader on purpose: it is an unversioned URL
+  Assort updates in step with their app, and a pinned hash would block the
+  launcher after their first update.
+
+Worth asking Assort for: a phone-friendly panel, a close control on the consent
+card, a closed-state frame sized to the button, and Cleaver's brand color.
 
 ## Embed details
 
@@ -94,6 +127,11 @@ real.
   other unused class on the site.
 
 ## Version history
+
+### Site footer: Cammy launcher (2026-11-30, late) — live
+- Klara "Message us" widget removed from the site footer code; "Chat with
+  Cammy" launcher added on every page but `/schedule-online` (see the launcher
+  section above). Accessibility widget unchanged.
 
 ### v13 (2026-11-30) — live
 - NextPatient removed site-wide; Assort Health full-page form on
